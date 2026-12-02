@@ -59,11 +59,11 @@ def display_static_table(df, hide_index=False):
 def display_accuracy_info(matches, total, df_comparison, what="positions", show_table=True):
 
     if total==0:
-        st.info("🎯 Accuracy raw vs clean: no data to compare")
+        st.info("🎯 RAW vs CLEAN agreement: no data to compare")
         return
 
     accuracy=matches/total*100
-    st.info(f"🎯 Accuracy raw vs clean: **{matches}/{total}** {what} match (**{accuracy:.2f}%**)")
+    st.info(f"🎯 RAW vs CLEAN agreement: **{matches}/{total}** {what} match (**{accuracy:.2f}%**)")
 
     if show_table:
         with st.expander("Show comparison clean vs raw"):
@@ -314,22 +314,34 @@ def display_plots_monthly_sales_categories_per_customer(dict_df, customer, year,
         st.markdown("")
 
 
+# Function to get year of polluted records as labels: year of data delivery,
+# but order with polluted date (NULL, fake NULL, impossible date) has no year in data (strftime gives NULL)
+def get_errors_year_labels(df_errors):
+
+    year_labels=get_year_labels(df_errors["LoadYear"])
+
+    return year_labels.where(df_errors["ColumnName"]!="OrderDate", NULL_LABEL)
+
+
 # Display charts of inserted errors in every year of data delivery
 def display_errors_per_year_charts(df_errors, df_years):
 
-    df_errors=df_errors.dropna(subset=["LoadYear"]).astype({"LoadYear":int})
-
     if df_errors.empty or df_years.empty:
-        st.caption("No errors with year of data delivery yet")
+        st.caption("No errors yet")
         return
 
-    # Number of errors per year and error type
-    fig, ax=plt.subplots(figsize=(8, 3))
-    df_count=df_errors.groupby(["LoadYear","ErrorType"]).size().reset_index(name="Errors")
-    sns.barplot(data=df_count, x="LoadYear", y="Errors", hue="ErrorType", ax=ax)
+    # Runs without year of data delivery (old log or generator without year) are shown as NULL
+    df_errors=df_errors.assign(Year=get_errors_year_labels(df_errors))
+    df_years=df_years.assign(LoadYear=get_year_labels(df_years["LoadYear"]))
+    years_order=get_year_labels_order(df_years["LoadYear"])
 
-    ax.set_title("Inserted errors per year of data delivery", fontsize=14)
-    ax.set_xlabel("Year of data delivery", fontsize=10)
+    # Number of errors per year and error type (order with polluted date is in NULL year)
+    fig, ax=plt.subplots(figsize=(8, 3))
+    df_count=df_errors.groupby(["Year","ErrorType"]).size().reset_index(name="Errors")
+    sns.barplot(data=df_count, x="Year", y="Errors", hue="ErrorType", order=get_year_labels_order(df_count["Year"]), ax=ax)
+
+    ax.set_title("Inserted errors per year of data", fontsize=14)
+    ax.set_xlabel("Year (NULL = order without year after polluting date)", fontsize=10)
     ax.set_ylabel("Errors", fontsize=10)
     ax.legend(title="Error type", fontsize=7, title_fontsize=8, loc="upper left", bbox_to_anchor=(1, 1))
 
@@ -337,7 +349,7 @@ def display_errors_per_year_charts(df_errors, df_years):
 
     # Share of polluted rows, because number of inserted rows can be different every year
     fig, ax=plt.subplots(figsize=(8, 3))
-    sns.barplot(data=df_years, x="LoadYear", y="PollutedPercent", ax=ax, width=0.6)
+    sns.barplot(data=df_years, x="LoadYear", y="PollutedPercent", order=years_order, ax=ax, width=0.6)
 
     ax.set_title("Polluted rows per year of data delivery", fontsize=14)
     ax.set_xlabel("Year of data delivery", fontsize=10)

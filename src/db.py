@@ -31,7 +31,7 @@ def get_df_from_db(query):
         
         data=cursor.fetchall()
 
-    columns=[description[0] for description in cursor.description]
+        columns=[description[0] for description in cursor.description]
 
     # Creating df from data extract with query
     df=pd.DataFrame(data, columns=columns)

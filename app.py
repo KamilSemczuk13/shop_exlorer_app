@@ -74,8 +74,9 @@ if "mode" not in st.session_state:
 if "performance_top" not in st.session_state:
     st.session_state["performance_top"]=""
 
+# None = years were not chosen yet, every year is selected
 if 'year_top' not in st.session_state:
-    st.session_state["year_top"]=[]
+    st.session_state["year_top"]=None
 
 if "client_one"not in st.session_state:
     st.session_state["client_one"]=""
@@ -128,7 +129,7 @@ def choose_years(data_version, state_key):
     def remember_years():
         st.session_state[state_key]=st.session_state[widget_key]
 
-    return st.multiselect("📅 Choose the year to analyse", years, key=widget_key, on_change=remember_years)
+    return st.multiselect("📅 Choose the year to analyse", years, key=widget_key, on_change=remember_years, default=years)
 
 
 # Function to show selectbox of clients, chosen client stays after rerun and changing mode

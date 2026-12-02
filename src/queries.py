@@ -340,7 +340,6 @@ def get_client_data_sales_across_years(year, customer,data_version ):
     else:
         year_exclude=get_years_filter_to_query_sql(year)[1]
 
-    country=""
 
     # Clean data has no values out of range
     valid_values=get_valid_values_filter_sql(data_version)
