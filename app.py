@@ -22,7 +22,7 @@ from config import (
     TOTAL_SALES,
     WORST_PERFORMANCE,
 )
-from src.db import get_string_of_years_to_filter, set_db_path
+from src.db import set_db_path
 from src.generator import (
     ensure_mutable_db,
     generate_customers,
@@ -60,6 +60,8 @@ from src.charts import (
     display_plots_sales_years_per_customer,
     display_static_table,
     get_description_text_top_mode,
+    get_year_label,
+    get_years_text,
     leaderboard_html_inline,
 )
 
@@ -129,7 +131,8 @@ def choose_years(data_version, state_key):
     def remember_years():
         st.session_state[state_key]=st.session_state[widget_key]
 
-    return st.multiselect("📅 Choose the year to analyse", years, key=widget_key, on_change=remember_years, default=years)
+    # Value of empty year stays None (it is used in queries), only its label is NULL
+    return st.multiselect("📅 Choose the year to analyse", years, key=widget_key, on_change=remember_years, format_func=get_year_label)
 
 
 # Function to show selectbox of clients, chosen client stays after rerun and changing mode
@@ -199,7 +202,8 @@ if st.session_state["page"]=="main":
             year=choose_years(data_version, "year_top")
 
             
-        years_to_desc=get_string_of_years_to_filter(year)
+        # Text of years only for descriptions, empty year is shown as NULL
+        years_to_desc=get_years_text(year)
 
         # Raw data is compared with clean data, clean data has no None years
         is_raw=data_version==RAW_DATA
@@ -305,7 +309,8 @@ if st.session_state["page"]=="main":
 
             client=choose_client()
 
-        year_to_desc=get_string_of_years_to_filter(year)
+        # Text of years only for descriptions, empty year is shown as NULL
+        year_to_desc=get_years_text(year)
 
         # Raw data is compared with clean data, clean data has no None years
         is_raw=data_version==RAW_DATA

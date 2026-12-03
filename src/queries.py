@@ -312,8 +312,9 @@ def get_top_perfromance_moths(performance, year, sale, data_version):
     # Conecting to db
     df_months_top=get_df_from_db(query)
 
-    # Months are mapped to names in both versions (raw month from impossible date is "Unknown")
+    # Months are mapped to names in both versions, month of NULL or impossible date (only raw) is NULL
     df_months_top["Month_Maped"]=df_months_top["Month"].apply(get_map_month)
+    df_months_top.loc[df_months_top["Month"].isna(), "Month_Maped"]=NULL_LABEL
 
     return df_months_top
 

@@ -238,8 +238,8 @@ def get_top_performance_categories_df(df, performance, sale, data_version):
     ).astype(int)
 
     df_grouped=df_grouped[df_grouped["RankedCategorysBySales"]<=10].sort_values("RankedCategorysBySales", kind="stable")
-    # NULL category is shown as None, like in result of sql
-    df_grouped["Category_mapped"]=df_grouped["Category_mapped"].astype(object).where(df_grouped["Category_mapped"].notna(), None)
+    # Sql NULL category is shown as NULL (fake nulls like "null", "None" stay as they are in raw data)
+    df_grouped["Category_mapped"]=df_grouped["Category_mapped"].astype(object).where(df_grouped["Category_mapped"].notna(), NULL_LABEL)
 
     return df_grouped.reset_index(drop=True)
 
