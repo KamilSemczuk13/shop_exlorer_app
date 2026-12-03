@@ -108,8 +108,7 @@ def get_not_null_mask(df, col):
     return (
         (df[col].notna()) & (df[col].astype(str).str.strip() != "") &
         (df[col].astype(str).str.strip().str.lower() != "null") &
-        (df[col].astype(str).str.strip().str.lower() != "none") &
-        (df[col].astype(str).str.strip().str.lower() != " ")
+        (df[col].astype(str).str.strip().str.lower() != "none")
     )
 
 
@@ -198,6 +197,9 @@ def get_merged_top_performance_country(dict_of_tables, performance, sale, data_v
     df_grouped_country_sales=df_grouped_country_sales.sort_values("Total_Sale", ascending=performance)
     # method="min" gives the same ranks as sql rank() in other tabs (ties: 1, 2, 2, 4)
     df_grouped_country_sales["RankedSales"]=df_grouped_country_sales["Total_Sale"].rank(ascending=performance, method="min")
+
+    # Top 10 like in other tabs (sql: Where Ranked<=10), ties on position 10 or before stay, so there can be more than 10 rows
+    df_grouped_country_sales=df_grouped_country_sales[df_grouped_country_sales["RankedSales"]<=10]
 
     return df_grouped_country_sales
 
