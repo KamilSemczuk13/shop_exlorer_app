@@ -1,7 +1,6 @@
 # Transforming data with pandas: mapping, cleaning, merging tables
 
 import pandas as pd
-import streamlit as st
 
 from config import AVG_SALES, BEST_PERFORMANCE, MAX_SALE, MIN_SALE, RAW_DATA, TOTAL_SALES, WORST_PERFORMANCE
 
@@ -109,7 +108,8 @@ def get_not_null_mask(df, col):
     return (
         (df[col].notna()) & (df[col].astype(str).str.strip() != "") &
         (df[col].astype(str).str.strip().str.lower() != "null") &
-        (df[col].astype(str).str.strip().str.lower() != "none")
+        (df[col].astype(str).str.strip().str.lower() != "none") &
+        (df[col].astype(str).str.strip().str.lower() != " ")
     )
 
 
@@ -181,10 +181,7 @@ def get_merged_top_performance_country(dict_of_tables, performance, sale, data_v
     df_o_cl=dict_of_tables["orders"]
     df_od_cl=dict_of_tables["orderdetails"]
     
-    try:
-        df_c_cl=get_mapped_countries_df(df_c_cl,data_version)
-    except Exception as ex:
-        st.error(f"No key of category found, error: {ex}")
+    df_c_cl=get_mapped_countries_df(df_c_cl,data_version)
 
     # Clean data has no values out of range
     if data_version!=RAW_DATA:
@@ -241,8 +238,8 @@ def get_top_performance_categories_df(df, performance, sale, data_version):
     ).astype(int)
 
     df_grouped=df_grouped[df_grouped["RankedCategorysBySales"]<=10].sort_values("RankedCategorysBySales", kind="stable")
-    # NULL category is shown as None, like in result of sql
-    df_grouped["Category_mapped"]=df_grouped["Category_mapped"].astype(object).where(df_grouped["Category_mapped"].notna(), None)
+    # Sql NULL category is shown as NULL (fake nulls like "null", "None" stay as they are in raw data)
+    df_grouped["Category_mapped"]=df_grouped["Category_mapped"].astype(object).where(df_grouped["Category_mapped"].notna(), NULL_LABEL)
 
     return df_grouped.reset_index(drop=True)
 
@@ -266,18 +263,12 @@ def get_merged_categories_sales_of_client(dict_of_tables, data_version):
         # groupby skips NaN, so NULL is shown as text in raw data
         df_p_cl["Category_mapped"]=df_p_cl["Category_mapped"].fillna(NULL_LABEL)
     else:
-                     
-        try:
-            df_p_cl=get_mapped_categories_df(df_p_cl)
-        except Exception as ex:
-            st.error(f"No key of category found, error: {ex}")
+        df_p_cl=get_mapped_categories_df(df_p_cl)
 
         # Clean data has no values out of range
         df_od_cl=get_valid_values_df(df_od_cl)
-    try:
-        df_o_cl=get_mapped_month_df(df_o_cl)
-    except Exception as ex:
-        st.error(f"No key of month found, error: {ex}")
+    # Months are mapped in both versions, value that is not a month gives "Unknown" (no exception)
+    df_o_cl=get_mapped_month_df(df_o_cl)
 
     # Month of impossible date (only in raw data) is shown as NULL
     df_o_cl.loc[df_o_cl["Month"].isna(), "Month_mapped"]=NULL_LABEL

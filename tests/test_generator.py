@@ -393,9 +393,11 @@ def test_errors_per_year():
 
     df_years=get_errors_per_year(df_runs)
 
-    assert df_years.to_dict("records")==[
+    # Run without year of data delivery is its own group
+    assert df_years.astype({"LoadYear":object}).where(df_years.notna(), None).to_dict("records")==[
         {"LoadYear":2023, "InsertedRows":20, "PollutedRows":2, "PollutedPercent":10.0},
         {"LoadYear":2024, "InsertedRows":50, "PollutedRows":20, "PollutedPercent":40.0},
+        {"LoadYear":None, "InsertedRows":5, "PollutedRows":5, "PollutedPercent":100.0},
     ]
 
 

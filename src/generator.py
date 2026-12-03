@@ -495,10 +495,11 @@ def get_runs_log(db_path):
 # Function to get errors per year of data delivery (polluted rows / inserted rows)
 def get_errors_per_year(df_runs):
 
-    # astype, because empty log from db has object type
-    df_runs=df_runs.dropna(subset=["LoadYear"]).astype({"LoadYear":int, "InsertedRows":int, "PollutedRows":int})
+    # astype, because empty log from db has object type, Int64 keeps run without year (None)
+    df_runs=df_runs.astype({"LoadYear":"Int64", "InsertedRows":int, "PollutedRows":int})
 
-    df_years=df_runs.groupby("LoadYear")[["InsertedRows","PollutedRows"]].sum().reset_index()
+    # dropna=False: runs without year of data delivery are one group (shown as None)
+    df_years=df_runs.groupby("LoadYear", dropna=False)[["InsertedRows","PollutedRows"]].sum().reset_index()
     df_years["PollutedPercent"]=(df_years["PollutedRows"]/df_years["InsertedRows"]*100).round(2)
 
     return df_years

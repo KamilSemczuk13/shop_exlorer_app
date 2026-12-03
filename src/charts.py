@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 import seaborn as sns
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 
 from config import (
     AVG_SALES,
@@ -27,6 +28,18 @@ def get_year_labels_order(year_labels):
     return sorted(set(year_labels), key=lambda label: (label!=NULL_LABEL, label))
 
 
+# Function to get label of one chosen year (None = year of NULL or impossible date, only in raw data)
+def get_year_label(year):
+
+    return NULL_LABEL if year is None else str(year)
+
+
+# Function to get text of chosen years to show in descriptions, for example (2024,2023,NULL)
+def get_years_text(years):
+
+    return "("+",".join(get_year_label(year) for year in years)+")"
+
+
 # Description of action of the leaderboard
 def get_description_text_top_mode(performance, tab, type_of_sales, years):
     
@@ -38,15 +51,45 @@ def get_description_text_top_mode(performance, tab, type_of_sales, years):
 # Columns of tables that have only integer values (sql round() gives float)
 INTEGER_COLUMNS=["OrderYear", "Year", "Month", "LoadYear"]
 
+# Thousands are separated with space (2 345, not 2,345), non-breaking so number is not split into two lines
+THOUSANDS_SEP=" "
+
+# Value that is missing in one of compared versions (it is not NULL from data)
+MISSING_VALUE_LABEL="—"
+
+
+# Function to get number as text with space between thousands, for example 2345.678 -> "2 345.68"
+def format_number(value, decimals=2):
+
+    return f"{value:,.{decimals}f}".replace(",", THOUSANDS_SEP)
+
+
+# Function to set space between thousands on y axis of sales chart (20 000, not 20000 or 2e4)
+def set_sales_axis_format(ax):
+
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: format_number(value, 0)))
+
 
 # Display table that user can not sort or reorder (st.dataframe lets user click headers and drag columns)
 def display_static_table(df, hide_index=False):
 
-    # Year and month are shown as text of integer (2023, not 2,023.0000 or 2,023), empty year of raw data is None
+    # Year and month are shown as text of integer (2023, not 2,023.0000 or 2,023), empty year of raw data is NULL
     df=df.copy()
     for col in INTEGER_COLUMNS:
         if col in df.columns:
-            df[col]=pd.to_numeric(df[col]).map(lambda value: None if pd.isna(value) else str(int(value)))
+            df[col]=pd.to_numeric(df[col]).map(lambda value: NULL_LABEL if pd.isna(value) else str(int(value)))
+
+    # Other numbers: space between thousands, sales with 2 decimals, counts without decimals
+    for col in df.columns:
+        if col in INTEGER_COLUMNS:
+            continue
+        decimals=0 if pd.api.types.is_integer_dtype(df[col]) else 2
+        numbers=pd.to_numeric(df[col], errors="coerce")
+        # Column is numeric when every value is a number (object column of only None, e.g. version without this key, too)
+        if numbers.notna().sum()==df[col].notna().sum():
+            df[col]=numbers.map(lambda value: None if pd.isna(value) else format_number(value, decimals))
+        # Value that is missing in one of compared versions is "—"
+        df[col]=df[col].astype(object).where(df[col].notna(), MISSING_VALUE_LABEL)
 
     # st.table has no hide_index, so first column is shown as index
     if hide_index and not df.empty:
@@ -59,11 +102,11 @@ def display_static_table(df, hide_index=False):
 def display_accuracy_info(matches, total, df_comparison, what="positions", show_table=True):
 
     if total==0:
-        st.info("🎯 Accuracy raw vs clean: no data to compare")
+        st.info("🎯 RAW vs CLEAN agreement: no data to compare")
         return
 
     accuracy=matches/total*100
-    st.info(f"🎯 Accuracy raw vs clean: **{matches}/{total}** {what} match (**{accuracy:.2f}%**)")
+    st.info(f"🎯 RAW vs CLEAN agreement: **{matches}/{total}** {what} match (**{accuracy:.2f}%**)")
 
     if show_table:
         with st.expander("Show comparison clean vs raw"):
@@ -134,7 +177,7 @@ def leaderboard_html_inline(df, name_col, score_col, rank_col, performance):
             <div style="font-weight:700; font-size:20px; min-width:50px; text-align:center;">{badge}</div>
             <div style="flex:1; display:flex; justify-content:space-between; align-items:center; margin-left:12px;">
                 <div style="font-weight:600; font-size:16px;">{name}</div>
-                <div style="font-weight:700; font-size:18px;">{score:,.0f}$</div>
+                <div style="font-weight:700; font-size:18px;">{format_number(score, 0)}$</div>
             </div>
         </div>
         """)
@@ -178,6 +221,7 @@ def display_plots_sales_years_per_customer(df, type_of_sales,customer, year):
     ax.set_title(f"{sales_dict[type_of_sales]} of {customer} in {year}", fontsize=14)
     ax.set_xlabel("Year", fontsize=10)
     ax.set_ylabel(f"{sales_dict[type_of_sales]}", fontsize=10)
+    set_sales_axis_format(ax)
 
     # Etykiety osi X — mniejsze i obrócone
     ax.set_xticklabels(ax.get_xticklabels(), rotation=45, fontsize=8)
@@ -219,6 +263,7 @@ def get_monthly_sales_chart(df, type_of_sales, customer,year):
     ax.set_title(f"Monthly {sales_desc[type_of_sales]} of {customer} in {year}", fontsize=14)
     ax.set_xlabel("Month", fontsize=10)
     ax.set_ylabel(f"{sales_desc[type_of_sales]}", fontsize=10)
+    set_sales_axis_format(ax)
 
     # Etykiety osi X — mniejsze i obrócone
     ax.set_xticklabels(ax.get_xticklabels(), rotation=45, fontsize=8)
@@ -278,6 +323,7 @@ def get_barplot_of_category_client_monthly_sales(df,customer,category,year):
     ax.set_title(f"{customer}`s monthly {category} sales in {year}")
 
     ax.set_ylabel("Total Sales")
+    set_sales_axis_format(ax)
     ax.set_xlabel("Month")
 
     ax.legend(title="Year", title_fontsize=12, fontsize=10, loc='upper right')
@@ -314,22 +360,34 @@ def display_plots_monthly_sales_categories_per_customer(dict_df, customer, year,
         st.markdown("")
 
 
+# Function to get year of polluted records as labels: year of data delivery,
+# but order with polluted date (NULL, fake NULL, impossible date) has no year in data (strftime gives NULL)
+def get_errors_year_labels(df_errors):
+
+    year_labels=get_year_labels(df_errors["LoadYear"])
+
+    return year_labels.where(df_errors["ColumnName"]!="OrderDate", NULL_LABEL)
+
+
 # Display charts of inserted errors in every year of data delivery
 def display_errors_per_year_charts(df_errors, df_years):
 
-    df_errors=df_errors.dropna(subset=["LoadYear"]).astype({"LoadYear":int})
-
     if df_errors.empty or df_years.empty:
-        st.caption("No errors with year of data delivery yet")
+        st.caption("No errors yet")
         return
 
-    # Number of errors per year and error type
-    fig, ax=plt.subplots(figsize=(8, 3))
-    df_count=df_errors.groupby(["LoadYear","ErrorType"]).size().reset_index(name="Errors")
-    sns.barplot(data=df_count, x="LoadYear", y="Errors", hue="ErrorType", ax=ax)
+    # Runs without year of data delivery (old log or generator without year) are shown as NULL
+    df_errors=df_errors.assign(Year=get_errors_year_labels(df_errors))
+    df_years=df_years.assign(LoadYear=get_year_labels(df_years["LoadYear"]))
+    years_order=get_year_labels_order(df_years["LoadYear"])
 
-    ax.set_title("Inserted errors per year of data delivery", fontsize=14)
-    ax.set_xlabel("Year of data delivery", fontsize=10)
+    # Number of errors per year and error type (order with polluted date is in NULL year)
+    fig, ax=plt.subplots(figsize=(8, 3))
+    df_count=df_errors.groupby(["Year","ErrorType"]).size().reset_index(name="Errors")
+    sns.barplot(data=df_count, x="Year", y="Errors", hue="ErrorType", order=get_year_labels_order(df_count["Year"]), ax=ax)
+
+    ax.set_title("Inserted errors per year of data", fontsize=14)
+    ax.set_xlabel("Year (NULL = order without year after polluting date)", fontsize=10)
     ax.set_ylabel("Errors", fontsize=10)
     ax.legend(title="Error type", fontsize=7, title_fontsize=8, loc="upper left", bbox_to_anchor=(1, 1))
 
@@ -337,7 +395,7 @@ def display_errors_per_year_charts(df_errors, df_years):
 
     # Share of polluted rows, because number of inserted rows can be different every year
     fig, ax=plt.subplots(figsize=(8, 3))
-    sns.barplot(data=df_years, x="LoadYear", y="PollutedPercent", ax=ax, width=0.6)
+    sns.barplot(data=df_years, x="LoadYear", y="PollutedPercent", order=years_order, ax=ax, width=0.6)
 
     ax.set_title("Polluted rows per year of data delivery", fontsize=14)
     ax.set_xlabel("Year of data delivery", fontsize=10)

@@ -246,7 +246,8 @@ def test_top_categories_clean_maps_and_skips_null_categories():
 def test_top_categories_raw_keeps_spellings_and_null():
     df = get_top_performance_categories_df(sales_for_categories(), WORST_PERFORMANCE, TOTAL_SALES, RAW_DATA)
 
-    assert df["Category_mapped"].tolist() == ["null", None, " audio ", "Audio", "Tablets", "PHOTO"]
+    # Sql NULL is NULL, fake null "null" stays as text, so both are different
+    assert df["Category_mapped"].tolist() == ["null", "NULL", " audio ", "Audio", "Tablets", "PHOTO"]
     assert df["RankedCategorysBySales"].tolist() == [1, 2, 3, 4, 5, 6]
 
 
